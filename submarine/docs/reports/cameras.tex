@@ -1,0 +1,116 @@
+\documentclass[11pt, a4paper]{article}
+
+% --- Packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs} 
+\usepackage{geometry} 
+\usepackage{hyperref} 
+\usepackage{enumitem} 
+\usepackage{float} 
+
+\geometry{margin=1in}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    citecolor=blue,
+}
+
+% --- Document Metadata ---
+\title{\textbf{Visual Perception System Selection: Stereo-Vision and Depth Sensing for Autonomous Coral Reef Monitoring}}
+\author{Team 05: Senior Design Project \\ \small University of Pennsylvania, Department of Mechanical Engineering}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report outlines the selection process for the visual perception system of an autonomous underwater vehicle (AUV) designed for coral reef monitoring. The primary objective is to implement a system capable of real-time object detection (via YOLOv8) and spatial awareness (via depth perception) while minimizing the computational load on the primary onboard computer. This paper examines the constraints of underwater optics, establishes a set of Product Design Requirements (PDR), and evaluates three candidate camera configurations. The final selection is based on a weighted decision matrix prioritizing hardware synchronization and compute efficiency.
+\end{abstract}
+
+\section{Background and Broad Needs}
+The success of an autonomous coral reef robot depends on its ability to perceive a highly unstructured and visually degraded environment. Unlike terrestrial robots, underwater vehicles face three primary optical challenges:
+
+\begin{enumerate}
+    \item \textbf{Absorption and Scattering:} Water absorbs light exponentially with depth, primarily in the red spectrum, leading to a blue-green color shift and reduced contrast.
+    \item \textbf{Refractive Distortion:} The transition from water to the camera housing (port) creates a refractive index mismatch, which can introduce spherical aberration and distort the perceived distance of objects.
+    \item \textbf{IR Absorption:} Most commercial depth sensors (e.g., LiDAR or Active IR) are non-functional underwater, as infrared light is absorbed almost immediately. This necessitates a \textbf{passive stereo-vision} approach, where depth is calculated via the triangulation of two RGB images.
+\end{enumerate}
+
+To address these, the system requires high-resolution sensors with strong dynamic range to handle the high-contrast environments of shallow reefs, and a compute-efficient method for generating depth maps to support autonomous navigation and obstacle avoidance.
+
+\section{Product Design Requirements (PDR)}
+To standardize the evaluation of candidates, the following Product Design Requirements (PDR) have been established.
+
+\begin{table}[H]
+\centering
+\caption{Product Design Requirements for Visual Perception System}
+\label{tab:pdr}
+\begin{tabular}{lll}
+\toprule
+\textbf{Requirement ID} & \textbf{Metric} & \textbf{Target Specification} \\
+\midrule
+PDR-01: Resolution & Pixel Count & $\geq 1080\text{p}$ for YOLOv8 feature extraction \\
+PDR-02: Depth Method & Modality & Passive Stereo Vision (RGB-based) \\
+PDR-03: Compute Load & CPU Overhead & $\leq 20\%$ of Pi 5 CPU during depth mapping \\
+PDR-04: Sync Quality & Frame Offset & $< 10\text{ms}$ between left/right image capture \\
+PDR-05: CV Readiness & Integration & Native OpenCV / Python support \\
+PDR-06: Cost & Unit Price & $\leq \$200$ USD per unit \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Exploration of Camera Candidates}
+Three hardware configurations were evaluated based on their ability to meet the PDR.
+
+\subsection{Dual Raspberry Pi Camera Module 3}
+This configuration involves mounting two identical 12MP sensors at a fixed baseline. 
+\begin{itemize}
+    \item \textbf{Analysis:} This is the most cost-effective solution. However, depth calculation is performed entirely in software on the Pi 5. Because the cameras are controlled by separate software calls, achieving perfect frame synchronization is challenging, leading to "ghosting" in the depth map when the robot is in motion.
+\end{itemize}
+
+\subsection{Arducam Dual-Camera Module}
+This module utilizes a multiplexer to allow a single CSI port to access two cameras.
+\begin{itemize}
+    \item \textbf{Analysis:} This reduces wiring complexity and preserves CSI ports. However, the multiplexer cannot capture images simultaneously; it switches rapidly between cameras. For a robot moving in a dynamic current, this temporal offset introduces errors in the disparity map.
+\end{itemize}
+
+\subsection{Luxonis OAK-D Lite}
+The OAK-D Lite is a Spatial AI camera containing an onboard Myriad X VPU (Vision Processing Unit) and three synchronized sensors.
+\begin{itemize}
+    \item \textbf{Analysis:} The OAK-D Lite performs the stereo-matching and depth calculation \textbf{on-device}. It sends a completed depth map to the Pi 5 via USB, reducing the CPU load to nearly zero. Furthermore, the hardware-level synchronization ensures that the left and right images are captured at the exact same microsecond.
+\end{itemize}
+
+\section{Decision Matrix and Selection}
+A weighted decision matrix was used to compare the candidates. Scores are assigned from 1 (Poor) to 5 (Excellent).
+
+\begin{table}[H]
+\centering
+\caption{Weighted Decision Matrix for Camera Selection}
+\label{tab:matrix}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Criteria} & \textbf{Weight} & \textbf{Dual Pi Cam 3} & \textbf{Arducam Dual} & \textbf{OAK-D Lite} \\
+\midrule
+Resolution & 0.15 & 5 & 4 & 4 \\
+Depth Accuracy & 0.25 & 3 & 2 & 5 \\
+Compute Overhead & 0.30 & 2 & 2 & 5 \\
+Hardware Sync & 0.20 & 2 & 1 & 5 \\
+Cost Efficiency & 0.10 & 5 & 4 & 3 \\
+\midrule
+\textbf{Weighted Score} & \textbf{1.00} & \textbf{2.85} & \textbf{2.10} & \textbf{4.65} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Final Selection and Conclusion}
+Based on the weighted analysis in Table \ref{tab:matrix}, the \textbf{Luxonis OAK-D Lite} is the selected visual perception system. 
+
+While the Dual Pi Camera approach is cheaper, it fails to meet the critical requirements for compute overhead (PDR-03) and hardware synchronization (PDR-04). The OAK-D Lite's ability to offload depth processing to its onboard VPU is the deciding factor, as it ensures that the primary compute resources of the Raspberry Pi 5 are reserved for high-level AI decision-making and RL policy execution. This selection minimizes system latency and maximizes the reliability of the robot's spatial awareness in a dynamic underwater environment.
+
+\end{document}

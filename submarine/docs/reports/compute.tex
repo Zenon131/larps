@@ -1,0 +1,98 @@
+\documentclass[11pt, a4paper]{article}
+
+% --- Packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs} % For professional tables
+\usepackage{geometry} % For page margins
+\usepackage{hyperref} % For clickable links
+\usepackage{enumitem} % For better list control
+\usepackage{cite} % For references
+\usepackage{float} % For figure placement
+
+\geometry{margin=1in}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    citecolor=blue,
+}
+
+% --- Document Metadata ---
+\title{\textbf{Comparative Analysis and Selection of a Compute Architecture for an Autonomous Bio-mimetic Coral Reef Monitoring Robot}}
+\author{Jonathan Wallace \\ \small University of Pennsylvania, Department of Mechanical Engineering}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The development of an autonomous underwater vehicle (AUV) for coral reef monitoring necessitates a compute architecture capable of simultaneous high-throughput vision processing and hard real-time actuation. This report evaluates several hardware configurations to support the deployment of a YOLOv8 object detection model for coral health assessment and a Deep Reinforcement Learning (DRL) policy for autonomous navigation. Through a trade-off analysis of power consumption, inference latency, and development velocity, this paper proposes a bifurcated architecture consisting of a Raspberry Pi 5 equipped with a Hailo-8L AI accelerator for high-level cognition and a Teensy 4.1 microcontroller for low-level bio-mimetic fin control.
+\end{abstract}
+
+\section{Introduction}
+Autonomous monitoring of coral reefs is essential for quantifying the impact of bleaching and environmental stress. To operate effectively in these complex environments, the robot must be capable of identifying specific biological markers in real-time and adapting its trajectory to minimize disturbance to the reef. 
+
+The computational challenge lies in the disparity between the needs of the "brain" (high-level AI) and the "nervous system" (low-level motor control). High-level tasks such as image segmentation and path planning are computationally intensive and non-deterministic, whereas the actuation of undulating fins requires microsecond-level precision to maintain efficient fluid-dynamic propulsion.
+
+\section{System Requirements}
+To ensure the viability of the robot's software stack, the compute architecture must adhere to the following technical constraints:
+
+\begin{itemize}
+    \item \textbf{Vision Inference:} The system must maintain a minimum of 15 Frames Per Second (FPS) using a YOLOv8-based architecture to ensure the robot can react to environmental changes in real-time.
+    \item \textbf{Control Latency:} The end-to-end latency from sensor input to actuator command must be $< 100\text{ms}$ to prevent instability during navigation.
+    \item \textbf{Actuation Precision:} The controller must generate smooth, periodic PWM waveforms for undulating fins with $\mu\text{s}$ precision.
+    \item \textbf{Power Constraints:} The average power draw of the compute stack must be kept $\leq 25\text{W}$ to optimize battery endurance for long-duration missions.
+\end{itemize}
+
+\section{High-Level Compute Analysis}
+The "Brain" of the system is responsible for running the YOLOv8 model and the Soft Actor-Critic (SAC) RL policy. Three primary hardware candidates were analyzed.
+
+\subsection{Comparative Trade-off Analysis}
+The following table summarizes the performance metrics of the candidate platforms.
+
+\begin{table}[H]
+\centering
+\caption{High-Level Compute Board Comparison}
+\label{tab:compute_comparison}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Platform} & \textbf{AI Inference} & \textbf{Power Efficiency} & \textbf{Eco-system} & \textbf{Cost} \\
+\midrule
+Raspberry Pi 5 (Standalone) & Low (CPU only) & High & Excellent & Low \\
+NVIDIA Jetson Orin Nano & Very High (GPU) & Medium & Moderate & High \\
+Raspberry Pi 5 + AI Kit & High (NPU) & High & Excellent & Medium \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Discussion of Candidates}
+The standalone Raspberry Pi 5, while excellent for general-purpose computing, lacks the tensor-processing capabilities required for real-time vision. Inference on the CPU would result in significant frame drops, rendering the robot effectively "blind" during high-speed maneuvers.
+
+The NVIDIA Jetson Orin Nano provides the highest raw performance via CUDA cores. However, the power overhead and the complexity of the JetPack SDK introduce a higher risk of integration delays.
+
+The Raspberry Pi 5 paired with the Hailo-8L AI Kit offers a specialized Neural Processing Unit (NPU) providing 13 TOPS. This allows the system to offload YOLOv8 inference to dedicated hardware, achieving high FPS while maintaining the low power profile and ease of development associated with the Raspberry Pi ecosystem.
+
+\section{Low-Level Control Analysis}
+Because the High-Level Brain runs a non-real-time operating system (Linux), it is unsuitable for direct motor control. A dedicated microcontroller is required to handle the bio-mimetic kinematics of the undulating fins.
+
+\subsection{Microcontroller Selection}
+Three boards were considered: the Arduino Nano, Arduino Mega 2560, and Teensy 4.1. While the Arduino Nano is cost-effective, it lacks the memory and timer resolution required for complex waveform generation. The Arduino Mega provides sufficient I/O, but the \textbf{Teensy 4.1} is selected due to its 600MHz clock speed, which ensures the fluid precision necessary for bio-mimetic propulsion.
+
+\section{Proposed System Architecture}
+The finalized architecture utilizes a hybrid, master-slave configuration as illustrated in the following logic flow:
+
+\begin{enumerate}
+    \item \textbf{Perception Layer:} The Camera captures frames $\rightarrow$ The Hailo-8L NPU processes YOLOv8 $\rightarrow$ Bounding boxes and classes are sent to the Pi CPU.
+    \item \textbf{Cognition Layer:} The Pi CPU runs the SAC RL policy $\rightarrow$ Calculates required trajectory adjustments $\rightarrow$ Encodes command as a serial packet.
+    \item \textbf{Actuation Layer:} The Teensy 4.1 receives the serial packet $\rightarrow$ Translates commands into high-frequency PWM waveforms $\rightarrow$ Drives the fin actuators.
+\end{enumerate}
+
+\section{Conclusion}
+To meet the rigorous demands of real-time coral monitoring and bio-mimetic movement, a hybrid compute stack is the most robust solution. By combining the \textbf{Raspberry Pi 5 + AI Kit} for high-level intelligence and the \textbf{Teensy 4.1} for low-level control, the system achieves a balance of high-performance AI inference and deterministic hardware control. This architecture minimizes risk while maximizing the robot's ability to autonomously navigate and preserve sensitive coral reef environments.
+
+\end{document}
